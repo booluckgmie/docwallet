@@ -178,3 +178,4 @@ dialog[open]{animation:pop .3s cubic-bezier(.34,1.4,.64,1)}
 #connect{white-space:nowrap}
 [hidden]{display:none!important}
 @media(max-width:760px){#connect{justify-self:end;font-size:13px;padding:6px 10px}#connect:not([hidden])~#q{grid-row:2}header:has(#connect:not([hidden])) .mode{display:none}}
+.folders{max-height:45vh;overflow:auto}.folders .row{flex-wrap:nowrap}

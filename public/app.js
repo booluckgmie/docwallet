@@ -112,6 +112,7 @@ function load(){
       state.docs = r.docs; state.rootUrl = r.rootUrl;
       if (LIVE){ state.reminders = r.reminders; state.folders = r.folders; state.account = r.account; }
       if (r.warnings && r.warnings.length) toast(r.warnings[0]);
+      if (r.chooseFolders) backend.foldersAsked().then(function(){ chooseFolders(); }, function(e){ toast(e.message); });
     })
     .catch(function(e){ state.error = e.message || String(e); })
     .then(function(){ state.loading = false; render(); });
@@ -198,6 +199,36 @@ function packItems(p){
   });
 }
 
+/* Choose which existing Drive folders DocWallet reads */
+var chooser = {path:[], list:[], changed:false};
+function chooseFolders(path){
+  chooser.path = path || [];
+  var here = chooser.path[chooser.path.length - 1] || {id:'root', name:'My Drive'};
+  var draw = function(body){
+    var added = state.folders.map(function(f){ return f.id; });
+    open('<div class="dh"><h2>Choose folders to read</h2></div><div class="db"><p>Files in the folders you add appear in your wallet. They are not moved or renamed.</p>' +
+      '<div class="row">' + (chooser.path.length ? '<button data-up="1">&#8592; Back</button>' : '<button data-open="shared" data-name="Shared with me">Shared with me</button>') + '<b>' + esc(here.name) + '</b></div>' +
+      '<div class="folders">' + (body || chooser.list.map(function(f){
+        return '<div class="line"><span>' + esc(f.name) + '</span><span class="row"><button data-open="' + esc(f.id) + '" data-name="' + esc(f.name) + '">Open</button>' +
+          (added.indexOf(f.id) > -1 ? '<button data-unadd="' + esc(f.id) + '">Added &#10003;</button>' : '<button class="primary" data-add="' + esc(f.id) + '">Add</button>') + '</span></div>';
+      }).join('') || '<p>No folders here.</p>') + '</div><button class="primary" data-act="close">Done</button></div>', '#141a2b');
+  };
+  chooser.draw = draw;
+  draw('<p>Loading folders...</p>');
+  backend.browse(here.id).then(function(list){
+    if ((chooser.path[chooser.path.length - 1] || {id:'root'}).id !== here.id || !$('dlg').open) return;
+    chooser.list = list; draw();
+  }, function(e){ toast(e.message); });
+}
+function pickFolder(button, id, add){
+  button.disabled = true;
+  (add ? backend.addFolder(id) : backend.removeFolder(id)).then(function(){
+    state.folders = state.folders.filter(function(f){ return f.id !== id; }).concat(add ? [{id:id}] : []);
+    chooser.changed = true;
+    if ($('dlg').open) chooser.draw();
+  }, function(e){ button.disabled = false; toast(e.message); });
+}
+
 /* Extra screens */
 var VIEWS = {
   start: function(){
@@ -260,7 +291,7 @@ var VIEWS = {
     if (!LIVE || CONFIG.email) out += panel('Weekly email', '<p>Every Monday, a list of documents expiring within 90 days (passport: 210).' + (LIVE ? ' This works only for the Google account of the person who set up this site. Other accounts, use the calendar file.' : '') + '</p><button data-act="remind">' + (state.reminders ? 'Turn off' : 'Turn on') + '</button>');
     if (LIVE) out += panel('Existing folders', '<p>Show files from a folder you already have. They stay where they are and are not renamed.</p>' +
       state.folders.map(function(f){ return '<div class="line"><span>' + esc(f.name) + '</span><button data-unfolder="' + esc(f.id) + '">Remove</button></div>'; }).join('') +
-      '<label>Folder link from Drive<input id="folderlink" type="url"></label><p></p><button data-act="addfolder">Add folder</button>');
+      '<p></p><button class="primary" data-act="choose">Choose folders</button><p></p><label>Or paste a folder link<input id="folderlink" type="url"></label><p></p><button data-act="addfolder">Add folder</button>');
     out += panel('Take your list with you', '<p>Download your catalogue as a spreadsheet file (CSV). The documents themselves are already ordinary files in your Drive.</p><button data-act="csv">Download CSV</button>');
     if (!LIVE && CONFIG.clientId) out += panel('Google Drive', '<p>You are looking at sample data. Sign in to use your own documents.</p><button class="primary" data-act="connect">Connect Google Drive</button>');
     if (LIVE) out += panel('Google account', '<p>Signed in as ' + esc(state.account) + '. Sign out to use another account, or on a shared computer.</p><button data-act="signout">Sign out</button>');
@@ -607,9 +638,13 @@ document.addEventListener('change', function(ev){ if (ev.target.id === 'from'){ 
 
 /* Events */
 document.addEventListener('click', function(ev){
-  var el = ev.target.closest('[data-card],[data-doc],[data-act],[data-view],[data-sort],[data-dup],[data-pack],[data-rot],[data-del],[data-pick],[data-drop],[data-filter],[data-zip],[data-unfolder]');
+  var el = ev.target.closest('[data-card],[data-doc],[data-act],[data-view],[data-sort],[data-dup],[data-pack],[data-rot],[data-del],[data-pick],[data-drop],[data-filter],[data-zip],[data-unfolder],[data-open],[data-add],[data-unadd],[data-up]');
   if (!el) return;
   var data = el.dataset;
+  if (data.open) return chooseFolders(chooser.path.concat({id:data.open, name:data.name}));
+  if (data.up) return chooseFolders(chooser.path.slice(0, -1));
+  if (data.add) return pickFolder(el, data.add, true);
+  if (data.unadd) return pickFolder(el, data.unadd, false);
   if (data.unfolder){
     el.disabled = true;
     return backend.removeFolder(data.unfolder).then(load, function(e){ el.disabled = false; toast(e.message); });
@@ -652,6 +687,7 @@ document.addEventListener('click', function(ev){
   if (act === 'reload'){ $('dlg').close(); load(); }
   if (act === 'signout') DocWalletAuth.signOut();
   if (act === 'connect') DocWalletAuth.connect();
+  if (act === 'choose') chooseFolders();
   if (act === 'clear'){ state.picked = {}; render(); }
   if (act === 'undo' && state.undo) move(state.undo, true);
   if (act === 'pdf'){ var pdf = makePdf(pages); if (pdf.size > 20971520) return toast('Over 20 MB. Remove some pages.'); form(null, pdf); }
@@ -697,6 +733,8 @@ document.addEventListener('click', function(ev){
 
 $('connect').hidden = LIVE || !CONFIG.clientId;
 $('connect').onclick = DocWalletAuth.connect;
+/* Refresh once the folder chooser closes with changes */
+$('dlg').addEventListener('close', function(){ if (chooser.changed){ chooser.changed = false; load(); } });
 $('add').onclick = function(){ form(); };
 $('reload').onclick = load;
 $('scan').onclick = scanner;

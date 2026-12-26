@@ -255,7 +255,7 @@
         docs.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : -1; });
         var about = await getJson('/about', { fields: 'user(emailAddress)' });
         return { docs: docs, rootUrl: root.webViewLink, warnings: warnings, reminders: !!index.reminders,
-          folders: folders, account: about.user.emailAddress };
+          folders: folders, account: about.user.emailAddress, chooseFolders: !index.sources };
       });
     }
 
@@ -383,6 +383,25 @@
       });
     }
 
+    /* Folders inside a folder ('root' is My Drive, 'shared' is Shared with me), for the chooser. */
+    async function browse(parentId) {
+      var isFolder = "mimeType = '" + FOLDER + "' and trashed = false";
+      var found = await list(parentId === 'shared' ? 'sharedWithMe = true and ' + isFolder : quote(parentId) + ' in parents and ' + isFolder);
+      return found.filter(function (f) { return f.mimeType === FOLDER && !(parentId === 'root' && f.name === core.ROOT_NAME); })
+        .map(function (f) { return { id: f.id, name: f.name }; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name); });
+    }
+    /* Remembers that the folder question has been asked, so it is not asked again. */
+    function foldersAsked() {
+      return lock(async function () {
+        var root = await getRoot();
+        var index = await readIndex(root);
+        if (index.sources) return true;
+        index.sources = [];
+        await writeIndex(root, index);
+        return true;
+      });
+    }
     /* Show the files of an existing folder in the wallet. Takes a folder link or ID. */
     function addFolder(link) {
       return lock(async function () {
@@ -414,7 +433,7 @@
     }
 
     return {
-      addFolder: addFolder, removeFolder: removeFolder,
+      addFolder: addFolder, removeFolder: removeFolder, browse: browse, foldersAsked: foldersAsked,
       listDocs: listDocs, saveDoc: saveDoc, uploadDoc: uploadDoc, ocrDoc: ocrDoc,
       setAside: setAside, makePack: makePack, remindersOn: remindersOn, setReminders: setReminders
     };

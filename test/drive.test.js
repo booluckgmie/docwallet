@@ -81,6 +81,16 @@ test('each account only has the folders it added', async () => {
   await assert.rejects(two.api.addFolder('nonsense'), /Paste the link/);
 });
 
+test('chooser lists folders only and is offered once', async () => {
+  const { drive, api } = setup();
+  assert.strictEqual((await api.listDocs()).chooseFolders, true);
+  drive.add('Zeta', 'root'); drive.add('Alpha', 'root');
+  drive.add('note.pdf', 'root', { mimeType: 'application/pdf', data: 'x' });
+  assert.deepStrictEqual((await api.browse('root')).map((f) => f.name), ['Alpha', 'Zeta']);
+  await api.foldersAsked();
+  assert.strictEqual((await api.listDocs()).chooseFolders, false);
+});
+
 test('calendar file puts the event before expiry and skips expired documents', () => {
   const ics = core.calendar([{ id: 'a', title: 'Roadtax, car', expiryDate: '2027-12-31', driveUrl: 'u' },
     { id: 'b', title: 'Old', expiryDate: '2026-01-01' }], '2026-12-26');

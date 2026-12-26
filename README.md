@@ -20,7 +20,7 @@ Visitors see sample data, which is saved nowhere but their own browser. With `GO
 ## Other Google accounts
 Anyone can sign in with their own account and gets their own wallet in their own Drive. Nothing changes in Vercel. In Google Cloud, either add each person as a test user, or set the consent screen's publishing status to "In production". Unverified apps with full Drive access are limited to 100 users and show a warning at sign-in.
 
-Each person sets their own existing folders in the app, under Reminders & export. Those files appear in the wallet where they are: DocWallet guesses the card from folder and file names and does not move or rename the originals. Reminders for any account come from the calendar file in the same screen.
+After the first sign-in the app asks which folders to read, and each person can change that under Reminders & export. Those files appear in the wallet where they are: DocWallet guesses the card from folder and file names and does not move or rename the originals. Reminders for any account come from the calendar file in the same screen.
 
 ### Weekly email (optional, site owner only)
 A Vercel cron runs every Monday at 08:00 Malaysia time and emails the Gmail account that owns the refresh token. It sends only when "Turn on" is set under Reminders in the app.
