@@ -2,7 +2,7 @@
 
 A wallet-style index for personal documents kept in your own Google Drive. A static web app for Vercel: the browser talks to Google Drive directly with your own sign-in, so your documents never pass through the server.
 
-Without `GOOGLE_CLIENT_ID` it runs on sample data and saves nothing.
+Visitors see sample data, which is saved nowhere but their own browser. With `GOOGLE_CLIENT_ID` set, **Connect Google Drive** switches to their own documents.
 
 ## Deploy to Vercel
 

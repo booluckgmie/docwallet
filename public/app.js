@@ -16,7 +16,7 @@ var PREFIX = {id_license:'ID', academic:'ACAD', property:'HOUSE', loans:'LOAN', 
 var MEDTYPES = ['Spectacle power','Immunisation','Lab result','Medical report','Prescription','Medical leave','Other'];
 var RELIEFS = ['Lifestyle','Medical','Education fees','Insurance / takaful','EPF','SSPN','Childcare','Zakat','Donation','Income statement','Other'];
 var CONFIG = window.DOCWALLET_CONFIG || {};
-var LIVE = !!CONFIG.clientId;
+var LIVE = !!CONFIG.clientId && DocWalletAuth.connected;
 var backend = LIVE && createDriveBackend({
   fetch: window.fetch.bind(window),
   getToken: DocWalletAuth.getToken, dropToken: DocWalletAuth.dropToken
@@ -262,6 +262,7 @@ var VIEWS = {
       state.folders.map(function(f){ return '<div class="line"><span>' + esc(f.name) + '</span><button data-unfolder="' + esc(f.id) + '">Remove</button></div>'; }).join('') +
       '<label>Folder link from Drive<input id="folderlink" type="url"></label><p></p><button data-act="addfolder">Add folder</button>');
     out += panel('Take your list with you', '<p>Download your catalogue as a spreadsheet file (CSV). The documents themselves are already ordinary files in your Drive.</p><button data-act="csv">Download CSV</button>');
+    if (!LIVE && CONFIG.clientId) out += panel('Google Drive', '<p>You are looking at sample data. Sign in to use your own documents.</p><button class="primary" data-act="connect">Connect Google Drive</button>');
     if (LIVE) out += panel('Google account', '<p>Signed in as ' + esc(state.account) + '. Sign out to use another account, or on a shared computer.</p><button data-act="signout">Sign out</button>');
     return out;
   }
@@ -650,6 +651,7 @@ document.addEventListener('click', function(ev){
   if (act === 'menu') menu();
   if (act === 'reload'){ $('dlg').close(); load(); }
   if (act === 'signout') DocWalletAuth.signOut();
+  if (act === 'connect') DocWalletAuth.connect();
   if (act === 'clear'){ state.picked = {}; render(); }
   if (act === 'undo' && state.undo) move(state.undo, true);
   if (act === 'pdf'){ var pdf = makePdf(pages); if (pdf.size > 20971520) return toast('Over 20 MB. Remove some pages.'); form(null, pdf); }
@@ -693,6 +695,8 @@ document.addEventListener('click', function(ev){
   goHome();
 }, true);
 
+$('connect').hidden = LIVE || !CONFIG.clientId;
+$('connect').onclick = DocWalletAuth.connect;
 $('add').onclick = function(){ form(); };
 $('reload').onclick = load;
 $('scan').onclick = scanner;

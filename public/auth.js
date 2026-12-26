@@ -3,7 +3,19 @@
   'use strict';
   var SCOPE = 'https://www.googleapis.com/auth/drive';
   var KEY = 'docwallet-token';
+  var CONNECTED = 'docwallet-connected';
   var clientId = (window.DOCWALLET_CONFIG || {}).clientId;
+  /* Visitors see sample data. Only a browser that has signed in opens on Google Drive. */
+  var connected = false;
+  try { connected = localStorage.getItem(CONNECTED) === '1'; } catch (e) { /* storage blocked */ }
+  function remember(on) {
+    try { if (on) localStorage.setItem(CONNECTED, '1'); else localStorage.removeItem(CONNECTED); } catch (e) { /* storage blocked */ }
+  }
+  function toSample() {
+    remember(false);
+    store(null);
+    location.reload();
+  }
   var token = null, waiting = null, client = null;
   try { token = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { /* storage blocked */ }
 
@@ -25,6 +37,7 @@
         if (response.error) return fail(response.error_description || response.error);
         if (!google.accounts.oauth2.hasGrantedAllScopes(response, SCOPE)) return fail('Tick the Google Drive permission to continue.');
         store({ value: response.access_token, expires: Date.now() + Number(response.expires_in) * 1000 });
+        remember(true);
         gate.close();
         waiting = null;
         resolve(token.value);
@@ -40,19 +53,21 @@
         /* Let a fresh tab choose which Google account to use. */
         client.requestAccessToken(token ? {} : { prompt: 'select_account' });
       };
-      gate.oncancel = function (e) { e.preventDefault(); };
+      document.getElementById('sample').onclick = toSample;
+      gate.oncancel = function (e) { e.preventDefault(); toSample(); };
       if (!gate.open) gate.showModal();
     });
     return waiting;
   }
 
   window.DocWalletAuth = {
+    connected: connected,
+    connect: function () { ask().then(function () { location.reload(); }); },
     getToken: function () { return valid() ? Promise.resolve(token.value) : ask(); },
     dropToken: function () { store(null); },
     signOut: function () {
       /* Forget the token only. Revoking it would also end the weekly email's permission. */
-      store(null);
-      location.reload();
+      toSample();
     }
   };
 })();
