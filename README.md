@@ -22,6 +22,12 @@ Anyone can sign in with their own account and gets their own wallet in their own
 
 After the first sign-in the app asks which folders to read, and each person can change that under Reminders & export. Those files appear in the wallet where they are: DocWallet guesses the card from folder and file names and does not move or rename the originals. Reminders for any account come from the calendar file in the same screen.
 
+### Stay signed in
+Without this, sign-in lasts about an hour.
+
+1. In the OAuth client, add `https://<your site>/api/auth/callback` under "Authorised redirect URIs".
+2. In Vercel add `GOOGLE_CLIENT_SECRET` and redeploy.
+
 ### Weekly email (optional, site owner only)
 A Vercel cron runs every Monday at 08:00 Malaysia time and emails the Gmail account that owns the refresh token. It sends only when "Turn on" is set under Reminders in the app.
 
@@ -64,7 +70,7 @@ It uses the same folders and `docwallet-index.json` as the Apps Script version, 
 
 ## Know before using real documents
 - The app asks for access to all of your Drive, because it reads files you move in by hand and your existing folders.
-- The access token is kept in the browser tab and expires after about an hour; sign in again when asked. Use "Sign out" on a shared computer.
+- A browser that has signed in stays connected (see "Stay signed in"). Use "Sign out" on a shared computer.
 - The app does not permanently delete your documents. Duplicates and old versions are moved to `99_Duplicates` and `98_Archive`. Reading text creates a temporary Google Doc and deletes it straight after.
 - Text from scans is saved in `docwallet-index.json`. Numbers that look like IC numbers are masked, but other personal details are not.
 - Uploads are limited to 20 MB, a zip pack to 45 MB.

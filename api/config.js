@@ -2,6 +2,7 @@
 module.exports = (req, res) => {
   const config = {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
+    persistent: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     email: Boolean(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_SECRET && process.env.CRON_SECRET)
   };
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');

@@ -11,6 +11,8 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascr
 http.createServer((req, res) => {
   headers[0].headers.forEach((h) => res.setHeader(h.key, h.value));
   const url = new URL(req.url, 'http://localhost').pathname;
+  const auth = url.match(/^\/api\/auth\/(login|callback|token|logout)$/);
+  if (auth) return require('../api/auth/' + auth[1] + '.js')(req, res);
   if (url === '/api/config') {
     res.status = (code) => { res.statusCode = code; return res; };
     res.send = (body) => res.end(body);

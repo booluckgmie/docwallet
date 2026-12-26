@@ -23,7 +23,7 @@
 </ul>
 <h2>Where your data is</h2>
 <p>Your browser talks to Google directly. The DocWallet website does not receive or store your files, their names or their text. Document details and recognised text are saved in a file named docwallet-index.json in your own Drive. Numbers that look like IC numbers are masked in that text; other details are not.</p>
-<p>Your browser keeps the Google access token until the tab is closed, and remembers that you connected. Edits made to the sample data stay in your browser.</p>
+<p>Your browser keeps a Google access token, which expires after about an hour, and remembers that you connected. So that you stay signed in, it also holds a longer-lasting Google token in an encrypted cookie. The site's server reads that cookie only to get you a new access token, and does not store it. Signing out removes both. Edits made to the sample data stay in your browser.</p>
 <p>One exception: the person who runs this site can switch on a weekly reminder email for their own Google account. For that account only, the site's server reads the index and sends the email.</p>
 <h2>Sharing</h2>
 <p>DocWallet does not sell or share your data, show advertising, or use analytics. The site is hosted by Vercel, which keeps ordinary request logs such as IP addresses. Fonts and sign-in are loaded from Google.</p>

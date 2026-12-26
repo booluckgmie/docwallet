@@ -737,6 +737,7 @@ $('connect').onclick = DocWalletAuth.connect;
 /* Refresh once the folder chooser closes with changes */
 $('dlg').addEventListener('close', function(){ if (chooser.changed){ chooser.changed = false; load(); } });
 $('choose').hidden = $('signout').hidden = !LIVE;
+if (DocWalletAuth.notice) toast(DocWalletAuth.notice);
 $('add').onclick = function(){ form(); };
 $('reload').onclick = load;
 $('scan').onclick = scanner;
