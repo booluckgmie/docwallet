@@ -179,3 +179,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.34,1.4,.64,1)}
 [hidden]{display:none!important}
 @media(max-width:760px){#connect{justify-self:end;font-size:13px;padding:6px 10px}#connect:not([hidden])~#q{grid-row:2}header:has(#connect:not([hidden])) .mode{display:none}}
 .folders{max-height:45vh;overflow:auto}.folders .row{flex-wrap:nowrap}
+header button{white-space:nowrap}
+@media(max-width:1100px){header .mode{display:none}header .wide{display:none}}
+@media(max-width:760px){header #choose,header #signout{display:none}header .mode{display:inline}header:has(#connect:not([hidden])) .mode{display:none}}
+@media(min-width:761px) and (max-width:1000px){header{flex-wrap:wrap}#q{order:3;flex-basis:100%}.brand{margin-right:auto}}

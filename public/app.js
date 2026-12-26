@@ -411,6 +411,7 @@ function navBar(waiting){
 }
 function menu(){
   open('<div class="dh"><h2>More</h2></div><div class="db menu">' + TABS.filter(function(t){ return t[0] !== 'wallet' && t[0] !== 'sort'; }).map(function(t){ return '<button data-view="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
+    (LIVE ? '<button data-act="choose">Choose folders</button><button data-act="signout">Sign out</button>' : '') +
     '<button data-act="reload">Refresh from Drive</button><button data-act="close">Close</button></div>', '#141a2b');
 }
 
@@ -735,6 +736,7 @@ $('connect').hidden = LIVE || !CONFIG.clientId;
 $('connect').onclick = DocWalletAuth.connect;
 /* Refresh once the folder chooser closes with changes */
 $('dlg').addEventListener('close', function(){ if (chooser.changed){ chooser.changed = false; load(); } });
+$('choose').hidden = $('signout').hidden = !LIVE;
 $('add').onclick = function(){ form(); };
 $('reload').onclick = load;
 $('scan').onclick = scanner;
