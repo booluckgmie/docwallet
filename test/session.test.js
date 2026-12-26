@@ -21,7 +21,7 @@ test('login, callback, token and logout', async (t) => {
 
   t.mock.method(global, 'fetch', async () => Response.json({ refresh_token: 'refresh-1', access_token: 'a', expires_in: 3600, scope: session.SCOPE }));
   const forged = await call('callback', { url: '/api/auth/callback?code=c&state=other', cookie: 'dw_state=' + state });
-  assert.strictEqual(forged.headers.Location, '/?signin=failed');
+  assert.strictEqual(forged.headers.Location, '/?signin=failed&why=state_mismatch');
   const back = await call('callback', { url: '/api/auth/callback?code=c&state=' + state, cookie: 'dw_state=' + state });
   assert.strictEqual(back.headers.Location, '/?signin=ok');
   const cookie = back.headers['Set-Cookie'][1].split(';')[0];

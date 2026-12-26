@@ -17,10 +17,20 @@
     try { if (value) localStorage.setItem(name, value); else localStorage.removeItem(name); } catch (e) { /* storage blocked */ }
   }
   /* Back from Google's sign-in page. */
-  var result = new URLSearchParams(location.search).get('signin');
+  var params = new URLSearchParams(location.search);
+  var result = params.get('signin');
   if (result) {
     if (result === 'ok') write(CONNECTED, '1');
-    else notice = result === 'noscope' ? 'Tick the Google Drive permission to connect.' : 'Sign-in did not finish. Try again.';
+    else {
+      var why = (params.get('why') || '').replace(/[^a-z_]/gi, '');
+      var help = {
+        invalid_client: 'The client secret on the server does not match the client ID.',
+        drive_not_allowed: 'Google Drive access was not allowed. Connect again and tick the Drive box.',
+        no_state_cookie: 'The browser did not keep the sign-in cookie. Allow cookies for this site and connect again.',
+        access_denied: 'Access was cancelled on the Google page.'
+      }[why] || 'Connect again.';
+      notice = help + ' (code: ' + (why || 'unknown') + ')';
+    }
     history.replaceState(null, '', location.pathname);
   }
   /* Visitors see sample data. Only a browser that has signed in opens on Google Drive. */

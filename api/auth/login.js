@@ -5,7 +5,7 @@ module.exports = (req, res) => {
   if (!s.enabled()) return s.send(res, 404, { error: 'not set up' });
   const state = crypto.randomBytes(24).toString('base64url');
   const params = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID,
+    client_id: s.clientId(),
     redirect_uri: s.redirectUri(req),
     response_type: 'code',
     scope: s.SCOPE,
