@@ -18,10 +18,10 @@ var RELIEFS = ['Lifestyle','Medical','Education fees','Insurance / takaful','EPF
 var CONFIG = window.DOCWALLET_CONFIG || {};
 var LIVE = !!CONFIG.clientId;
 var backend = LIVE && createDriveBackend({
-  fetch: window.fetch.bind(window), sourceFolders: CONFIG.sourceFolders,
+  fetch: window.fetch.bind(window),
   getToken: DocWalletAuth.getToken, dropToken: DocWalletAuth.dropToken
 });
-var state = {filter:'All', from:null, picked:{}, undo:null, view:'wallet', reminders:false, busy:'', docs:[], card:null, pinned:false, q:'', rootUrl:'', loading:true, error:''};
+var state = {folders:[], account:'', filter:'All', from:null, picked:{}, undo:null, view:'wallet', reminders:false, busy:'', docs:[], card:null, pinned:false, q:'', rootUrl:'', loading:true, error:''};
 var $ = function(id){ return document.getElementById(id); };
 var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
 var card = function(id){ return CARDS.concat([INBOX]).filter(function(c){ return c[0] === id; })[0]; };
@@ -110,7 +110,7 @@ function load(){
   state.loading = true; state.error = ''; render();
   return api.list().then(function(r){
       state.docs = r.docs; state.rootUrl = r.rootUrl;
-      if (LIVE) state.reminders = r.reminders;
+      if (LIVE){ state.reminders = r.reminders; state.folders = r.folders; state.account = r.account; }
       if (r.warnings && r.warnings.length) toast(r.warnings[0]);
     })
     .catch(function(e){ state.error = e.message || String(e); })
@@ -255,18 +255,27 @@ var VIEWS = {
     }).join('');
   },
   more: function(){
-    return '<div class="panel"><h3>Weekly email</h3><p>Every Monday, a list of documents expiring within 90 days (passport: 210) sent to your own Gmail.</p>' + (LIVE && !CONFIG.email ? '<p class="missing">The email is not set up on this server yet. See the README.</p>' : '') + '<button class="primary" data-act="remind">' + (state.reminders ? 'Turn off' : 'Turn on') + '</button></div>' +
-      '<div class="panel"><h3>Take your list with you</h3><p>Download your catalogue as a spreadsheet file (CSV). The documents themselves are already ordinary files in your Drive.</p><button data-act="csv">Download CSV</button></div>' +
-      (LIVE ? '<div class="panel"><h3>Google account</h3><p>Sign out on a shared computer.</p><button data-act="signout">Sign out</button></div>' : '');
+    var panel = function(title, body){ return '<div class="panel"><h3>' + title + '</h3>' + body + '</div>'; };
+    var out = panel('Calendar reminders', '<p>Download your expiry dates as a calendar file, then import it in Google Calendar under Settings, Import. Each event falls 90 days before expiry (passport: 210). Download it again after adding documents.</p><button class="primary" data-act="ics">Download calendar file</button>');
+    if (!LIVE || CONFIG.email) out += panel('Weekly email', '<p>Every Monday, a list of documents expiring within 90 days (passport: 210).' + (LIVE ? ' This works only for the Google account of the person who set up this site. Other accounts, use the calendar file.' : '') + '</p><button data-act="remind">' + (state.reminders ? 'Turn off' : 'Turn on') + '</button>');
+    if (LIVE) out += panel('Existing folders', '<p>Show files from a folder you already have. They stay where they are and are not renamed.</p>' +
+      state.folders.map(function(f){ return '<div class="line"><span>' + esc(f.name) + '</span><button data-unfolder="' + esc(f.id) + '">Remove</button></div>'; }).join('') +
+      '<label>Folder link from Drive<input id="folderlink" type="url"></label><p></p><button data-act="addfolder">Add folder</button>');
+    out += panel('Take your list with you', '<p>Download your catalogue as a spreadsheet file (CSV). The documents themselves are already ordinary files in your Drive.</p><button data-act="csv">Download CSV</button>');
+    if (LIVE) out += panel('Google account', '<p>Signed in as ' + esc(state.account) + '. Sign out to use another account, or on a shared computer.</p><button data-act="signout">Sign out</button>');
+    return out;
   }
 };
 var TABS = [['wallet','Wallet'],['start','Start here'],['sort','To sort'],['tidy','Tidy up'],['packs','Packs'],['more','Reminders & export']];
+function download(name, text, type){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:type}));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
 function csv(){
   var cell = function(v){ v = String(v || ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g,'""') + '"'; };
   var rows = [['Title','Card','Issuer','Issued','Expiry','Tags','File name','Amount RM','Relief','YA','Record type','Person','Right eye','Left eye','PD']].concat(state.docs.map(function(d){ return [d.title, card(d.categoryId)[1], d.issuer, d.issueDate, d.expiryDate, d.tags.join('; '), d.fileName, d.amount, d.relief, d.taxYear, d.medType, d.person, d.rightEye, d.leftEye, d.pd]; }));
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function(x){ return x.map(cell).join(','); }).join('\n')], {type:'text/csv'}));
-  a.download = 'docwallet.csv'; document.body.appendChild(a); a.click(); a.remove();
+  download('docwallet.csv', '\ufeff' + rows.map(function(x){ return x.map(cell).join(','); }).join('\n'), 'text/csv');
 }
 function readAll(){
   var todo = state.docs.filter(function(d){ return !d.indexed && d.fileType !== 'Other'; }), failed = 0, i = 0;
@@ -423,7 +432,7 @@ function byYear(list, html){
   }).join('');
 }
 function render(){
-  $('mode').textContent = LIVE ? 'My Google Drive' : 'Demo, sample data';
+  $('mode').textContent = LIVE ? state.account || 'My Google Drive' : 'Demo, sample data';
   $('slots').innerHTML = CARDS.map(function(c){
     var mine = state.docs.filter(function(d){ return d.categoryId === c[0]; });
     var n = due(mine).length;
@@ -597,9 +606,13 @@ document.addEventListener('change', function(ev){ if (ev.target.id === 'from'){ 
 
 /* Events */
 document.addEventListener('click', function(ev){
-  var el = ev.target.closest('[data-card],[data-doc],[data-act],[data-view],[data-sort],[data-dup],[data-pack],[data-rot],[data-del],[data-pick],[data-drop],[data-filter],[data-zip]');
+  var el = ev.target.closest('[data-card],[data-doc],[data-act],[data-view],[data-sort],[data-dup],[data-pack],[data-rot],[data-del],[data-pick],[data-drop],[data-filter],[data-zip],[data-unfolder]');
   if (!el) return;
   var data = el.dataset;
+  if (data.unfolder){
+    el.disabled = true;
+    return backend.removeFolder(data.unfolder).then(load, function(e){ el.disabled = false; toast(e.message); });
+  }
   if (data.zip){
     var ids_ = state.docs.filter(function(d){ return d.categoryId === 'tax' && d.taxYear === data.zip; }).map(function(d){ return d.id; });
     el.disabled = true;
@@ -642,6 +655,11 @@ document.addEventListener('click', function(ev){
   if (act === 'pdf'){ var pdf = makePdf(pages); if (pdf.size > 20971520) return toast('Over 20 MB. Remove some pages.'); form(null, pdf); }
   if (act === 'ocr') readAll();
   if (act === 'csv') csv();
+  if (act === 'ics') download('docwallet-reminders.ics', DocWalletCore.calendar(state.docs), 'text/calendar');
+  if (act === 'addfolder'){
+    el.disabled = true;
+    backend.addFolder($('folderlink').value).then(function(name){ return load().then(function(){ toast('Added ' + name); }); }, function(e){ el.disabled = false; toast(e.message); });
+  }
   if (act === 'remind') api.setReminders(!state.reminders).then(function(on){ state.reminders = on; render(); toast(LIVE ? (on ? 'Weekly email on' : 'Weekly email off') : 'Demo: no email is sent'); }, function(e){ toast(e.message); });
   if (act === 'old') api.aside(d.id, 'archive').then(function(){ $('dlg').close(); toast('Moved to DocWallet/98_Archive'); return load(); }, function(e){ toast('Not moved: ' + e.message); });
   if (act === 'edit') form(d);

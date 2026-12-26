@@ -40,6 +40,7 @@ module.exports = function fakeDrive() {
       const b = body();
       return json(meta(add(b.name, b.parents[0], { mimeType: b.mimeType })));
     }
+    if (p === '/drive/v3/about') return json({ user: { emailAddress: 'someone@test.invalid' } });
     const match = p.match(/\/files\/([^/]+)(?:\/(copy|export))?$/);
     const file = match && files.get(match[1]);
     if (!file) return json({ error: { message: 'File not found' } }, 404);

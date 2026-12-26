@@ -111,7 +111,29 @@
     return lines;
   }
 
+  /* Calendar file with one all-day event on the day each renewal is due to be started. */
+  function calendar(docs, today) {
+    var now = today || day();
+    var text = function (s) { return String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1'); };
+    var compact = function (d) { return d.replace(/-/g, ''); };
+    var shift = function (d, days) { return new Date(Date.parse(d) + days * 86400000).toISOString().slice(0, 10); };
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DocWallet//EN'];
+    docs.forEach(function (d) {
+      if (!d.expiryDate || d.expiryDate < now) return;
+      var when = shift(d.expiryDate, /passport|pasport/i.test(d.title) ? -210 : -90);
+      if (when < now) when = now;
+      lines.push('BEGIN:VEVENT', 'UID:' + d.id + '@docwallet', 'DTSTAMP:' + compact(now) + 'T000000Z',
+        'DTSTART;VALUE=DATE:' + compact(when), 'DTEND;VALUE=DATE:' + compact(shift(when, 1)),
+        'SUMMARY:' + text('Renew: ' + d.title + ' (due ' + d.expiryDate + ')'),
+        'DESCRIPTION:' + text(d.driveUrl || ''),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + text('Renew: ' + d.title), 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+
   return {
+    calendar: calendar,
     ROOT_NAME: ROOT_NAME, INDEX_NAME: INDEX_NAME, TIME_ZONE: TIME_ZONE, PREFIX: PREFIX, FOLDERS: FOLDERS,
     cleanMeta: cleanMeta, safe: safe, extension: extension, fileName: fileName, guessCard: guessCard,
     tidyTitle: tidyTitle, maskIc: maskIc, formatSize: formatSize, day: day, reminderLines: reminderLines

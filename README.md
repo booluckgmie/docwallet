@@ -9,16 +9,20 @@ Without `GOOGLE_CLIENT_ID` it runs on sample data and saves nothing.
 ### 1. Google Cloud (once)
 1. In https://console.cloud.google.com create a project.
 2. APIs & Services > Library: enable **Google Drive API** (and **Gmail API** if you want the weekly email).
-3. OAuth consent screen: user type External, add the scope `https://www.googleapis.com/auth/drive`, and add your Gmail address as a test user.
+3. OAuth consent screen: user type External, add the scope `https://www.googleapis.com/auth/drive`, and add your Gmail address as a test user. To let other people use it, see "Other Google accounts".
 4. Credentials > Create credentials > OAuth client ID > **Web application**. Under "Authorised JavaScript origins" add your Vercel URL (for example the `https://<project>.vercel.app` address) and `http://localhost:3000`.
 
 ### 2. Vercel
 1. Import this repository at https://vercel.com/new. No build settings are needed.
 2. Add the environment variable `GOOGLE_CLIENT_ID`.
-3. Optional: `DRIVE_SOURCE_FOLDERS`, comma-separated folder IDs (the last part of a folder's Drive URL). Their files appear in the wallet where they are. DocWallet guesses the card from folder and file names, saves your edits in its index, and does not move or rename the originals.
-4. Deploy, open the URL and sign in. Google shows an "unverified app" warning for your own app; continue through Advanced. The app creates `DocWallet/` and its folders in your Drive.
+3. Deploy, open the URL and sign in. Google shows an "unverified app" warning for your own app; continue through Advanced. The app creates `DocWallet/` and its folders in your Drive.
 
-### 3. Weekly email (optional)
+## Other Google accounts
+Anyone can sign in with their own account and gets their own wallet in their own Drive. Nothing changes in Vercel. In Google Cloud, either add each person as a test user, or set the consent screen's publishing status to "In production". Unverified apps with full Drive access are limited to 100 users and show a warning at sign-in.
+
+Each person sets their own existing folders in the app, under Reminders & export. Those files appear in the wallet where they are: DocWallet guesses the card from folder and file names and does not move or rename the originals. Reminders for any account come from the calendar file in the same screen.
+
+### Weekly email (optional, site owner only)
 A Vercel cron runs every Monday at 08:00 Malaysia time and emails the Gmail account that owns the refresh token. It sends only when "Turn on" is set under Reminders in the app.
 
 1. In the OAuth client, add `https://developers.google.com/oauthplayground` as an authorised redirect URI.
@@ -41,7 +45,7 @@ npm test
 | Path | What it is |
 | --- | --- |
 | `public/` | The app. `drive.js` is the Drive access, `auth.js` the sign-in, `core.js` the naming and sorting rules. |
-| `api/config.js` | Passes the client ID and source folders to the browser. |
+| `api/config.js` | Passes the client ID to the browser. |
 | `api/cron/reminders.js` | Weekly email. |
 | `apps-script/` | The earlier Google Apps Script version. Not deployed to Vercel. |
 
@@ -56,7 +60,7 @@ It uses the same folders and `docwallet-index.json` as the Apps Script version, 
 - Packs: checklists for job, loan, travel and house, with a zip in `DocWallet/Packs`.
 - LHDN Receipts: amount, relief type and year of assessment, yearly totals and a zip per year. It records what you type and does not check relief limits or eligibility.
 - Medical Records: spectacle power, immunisation with next due date, reports and prescriptions, per person.
-- CSV export.
+- CSV export and a calendar file of expiry dates.
 
 ## Know before using real documents
 - The app asks for access to all of your Drive, because it reads files you move in by hand and your existing folders.
@@ -65,4 +69,3 @@ It uses the same folders and `docwallet-index.json` as the Apps Script version, 
 - Text from scans is saved in `docwallet-index.json`. Numbers that look like IC numbers are masked, but other personal details are not.
 - Uploads are limited to 20 MB, a zip pack to 45 MB.
 - Do not delete the index file or share the `DocWallet` folder.
-- Anyone you add as a test user can sign in to your deployment and sees only their own Drive. `DRIVE_SOURCE_FOLDERS` is visible to anyone who opens the site, so keep those folders unshared.

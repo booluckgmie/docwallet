@@ -37,7 +37,8 @@
           error_callback: function (e) { fail(e.type === 'popup_closed' ? 'The sign-in window was closed.' : 'The sign-in window could not open.'); }
         });
         client.callback = done;
-        client.requestAccessToken();
+        /* Let a fresh tab choose which Google account to use. */
+        client.requestAccessToken(token ? {} : { prompt: 'select_account' });
       };
       gate.oncancel = function (e) { e.preventDefault(); };
       if (!gate.open) gate.showModal();
@@ -49,10 +50,9 @@
     getToken: function () { return valid() ? Promise.resolve(token.value) : ask(); },
     dropToken: function () { store(null); },
     signOut: function () {
-      var old = token && token.value;
+      /* Forget the token only. Revoking it would also end the weekly email's permission. */
       store(null);
-      if (old && window.google && google.accounts) google.accounts.oauth2.revoke(old, function () { location.reload(); });
-      else location.reload();
+      location.reload();
     }
   };
 })();

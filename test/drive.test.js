@@ -6,9 +6,9 @@ const md5Hex = require('../public/md5.js');
 const core = require('../public/core.js');
 const fakeDrive = require('./fake-drive.js');
 
-function setup(sourceFolders = []) {
+function setup() {
   const drive = fakeDrive();
-  const api = createDriveBackend({ fetch: drive.fetch, getToken: async () => 't', dropToken() {}, sourceFolders });
+  const api = createDriveBackend({ fetch: drive.fetch, getToken: async () => 't', dropToken() {} });
   const named = (name) => [...drive.files.values()].filter((f) => f.name === name);
   const index = () => JSON.parse(named(core.INDEX_NAME)[0].data);
   const parentOf = (id) => drive.files.get(drive.files.get(id).parents[0]).name;
@@ -53,19 +53,40 @@ test('saving moves and renames a file from the inbox', async () => {
 });
 
 test('existing folders are read in place and never changed', async () => {
-  const { drive, api, index } = setup(['src']);
-  drive.add('MyPersonal2', 'elsewhere', { id: 'src' });
-  const sub = drive.add('Sijil', 'src');
+  const { drive, api, index } = setup();
+  drive.add('Old scans', 'elsewhere', { id: 'src-folder-id' });
+  const sub = drive.add('Sijil', 'src-folder-id');
   const file = drive.add('kursus_data.pdf', sub.id, { mimeType: 'application/pdf', data: 'x' });
-  drive.add('keys.txt', 'src', { mimeType: 'text/plain', data: 'secret' });
-  let { docs } = await api.listDocs();
-  assert.deepStrictEqual(docs.map((d) => [d.id, d.categoryId, d.folder]), [[file.id, 'training', 'MyPersonal2/Sijil']]);
+  drive.add('keys.txt', 'src-folder-id', { mimeType: 'text/plain', data: 'secret' });
+  assert.strictEqual(await api.addFolder('https://drive.google.com/drive/folders/src-folder-id?usp=sharing'), 'Old scans');
+  const { docs, folders } = await api.listDocs();
+  assert.deepStrictEqual(folders, [{ id: 'src-folder-id', name: 'Old scans' }]);
+  assert.deepStrictEqual(docs.map((d) => [d.id, d.categoryId, d.folder]), [[file.id, 'training', 'Old scans/Sijil']]);
   await api.saveDoc(file.id, { ...meta, categoryId: 'academic' });
   await api.setAside(file.id, 'archive');
   assert.strictEqual(file.name, 'kursus_data.pdf');
   assert.deepStrictEqual(file.parents, [sub.id]);
   assert.strictEqual(index().hidden[file.id], 'archive');
   assert.strictEqual((await api.listDocs()).docs.length, 0);
+  await api.removeFolder('src-folder-id');
+  await assert.rejects(api.saveDoc(file.id, meta), /not inside DocWallet/);
+});
+
+test('each account only has the folders it added', async () => {
+  const one = setup(), two = setup();
+  one.drive.add('Mine', 'elsewhere', { id: 'folder-of-one' });
+  await one.api.addFolder('folder-of-one');
+  assert.deepStrictEqual((await two.api.listDocs()).folders, []);
+  await assert.rejects(two.api.addFolder('folder-of-one'), /cannot open/);
+  await assert.rejects(two.api.addFolder('nonsense'), /Paste the link/);
+});
+
+test('calendar file puts the event before expiry and skips expired documents', () => {
+  const ics = core.calendar([{ id: 'a', title: 'Roadtax, car', expiryDate: '2027-12-31', driveUrl: 'u' },
+    { id: 'b', title: 'Old', expiryDate: '2026-01-01' }], '2026-12-26');
+  assert.match(ics, /DTSTART;VALUE=DATE:20271002/);
+  assert.match(ics, /SUMMARY:Renew: Roadtax\\, car/);
+  assert.strictEqual(ics.match(/BEGIN:VEVENT/g).length, 1);
 });
 
 test('files outside the wallet are refused', async () => {

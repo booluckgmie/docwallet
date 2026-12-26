@@ -15,10 +15,9 @@
   var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
   var MAX_PACK_BYTES = 45 * 1024 * 1024;
 
-  /* opts: {fetch, getToken() -> Promise<string>, dropToken(), sourceFolders: [], lock(fn)} */
+  /* opts: {fetch, getToken() -> Promise<string>, dropToken(), lock(fn)} */
   return function createDriveBackend(opts) {
     var doFetch = opts.fetch;
-    var sources = opts.sourceFolders || [];
     var rootFolder = null;
     var queue = Promise.resolve();
 
@@ -134,20 +133,20 @@
       return chain;
     }
     /* Where a file sits: inside DocWallet, inside one of the existing folders, and on which card. */
-    async function locate(file, rootId) {
+    async function locate(file, rootId, sources) {
       var chain = await ancestors(file, {});
       var ids = chain.map(function (a) { return a.id; });
       var at = ids.indexOf(rootId);
       var top = at > 0 ? chain[at - 1].name : '';
       return {
         inside: at >= 0,
-        source: sources.some(function (id) { return ids.indexOf(id) >= 0; }),
+        source: (sources || []).some(function (id) { return ids.indexOf(id) >= 0; }),
         category: Object.keys(core.FOLDERS).filter(function (k) { return core.FOLDERS[k] === top; })[0] || null
       };
     }
     async function walletFile(id, root) {
       var file = await getFile(id);
-      var where = await locate(file, root.id);
+      var where = await locate(file, root.id, (await readIndex(root)).sources);
       if (!where.inside && !where.source) throw new Error('That file is not in your wallet.');
       return file;
     }
@@ -229,14 +228,16 @@
         });
 
         /* Existing folders, read in place. Documents and photos only, so notes such as licence keys are left out. */
-        var starts = [];
-        for (var id of sources) {
+        var starts = [], folders = [];
+        for (var id of index.sources || []) {
           try {
             var src = await getFile(id);
             starts.push({ id: src.id, path: src.name + '/' });
+            folders.push({ id: id, name: src.name });
           } catch (e) {
             if (e.status !== 404 && e.status !== 403) throw e;
-            warnings.push('An existing folder could not be opened. Check DRIVE_SOURCE_FOLDERS.');
+            folders.push({ id: id, name: 'Folder that cannot be opened' });
+            warnings.push('An existing folder could not be opened. Remove it under Reminders & export.');
           }
         }
         var hidden = index.hidden || {};
@@ -252,7 +253,9 @@
         });
 
         docs.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : -1; });
-        return { docs: docs, rootUrl: root.webViewLink, warnings: warnings, reminders: !!index.reminders };
+        var about = await getJson('/about', { fields: 'user(emailAddress)' });
+        return { docs: docs, rootUrl: root.webViewLink, warnings: warnings, reminders: !!index.reminders,
+          folders: folders, account: about.user.emailAddress };
       });
     }
 
@@ -260,11 +263,10 @@
       return lock(async function () {
         var root = await getRoot();
         var file = await getFile(fileId);
-        var where = await locate(file, root.id);
-        var index;
+        var index = await readIndex(root);
+        var where = await locate(file, root.id, index.sources);
         if (where.source && !where.inside) {
           /* Existing folder: remember the details, leave the file as it is. */
-          index = await readIndex(root);
           index.files[fileId] = core.cleanMeta(meta);
           index.files[fileId].categoryId = meta.categoryId;
           await writeIndex(root, index);
@@ -274,7 +276,6 @@
         var folderName = core.FOLDERS[meta.categoryId];
         if (!folderName) throw new Error('Unknown category.');
         if (meta.categoryId !== where.category) await move(file, (await getChild(root.id, folderName)).id);
-        index = await readIndex(root);
         if (meta.categoryId !== 'inbox') {
           var clean = core.cleanMeta(meta);
           await patch(fileId, { name: core.fileName(meta.categoryId, clean, core.extension(file.name)) });
@@ -339,9 +340,9 @@
       return lock(async function () {
         var root = await getRoot();
         var file = await getFile(fileId);
-        var where = await locate(file, root.id);
+        var index = await readIndex(root);
+        var where = await locate(file, root.id, index.sources);
         if (where.source && !where.inside) {
-          var index = await readIndex(root);
           index.hidden = index.hidden || {};
           index.hidden[fileId] = kind;
           await writeIndex(root, index);
@@ -382,7 +383,38 @@
       });
     }
 
+    /* Show the files of an existing folder in the wallet. Takes a folder link or ID. */
+    function addFolder(link) {
+      return lock(async function () {
+        var id = (String(link).match(/folders\/([\w-]+)/) || String(link).match(/[?&]id=([\w-]+)/) || String(link).trim().match(/^([\w-]{10,})$/) || [])[1];
+        if (!id) throw new Error('Paste the link of a Drive folder.');
+        var folder = await getFile(id).catch(function (e) {
+          if (e.status === 404) throw new Error('This Google account cannot open that folder.');
+          throw e;
+        });
+        if (folder.mimeType !== FOLDER || folder.trashed) throw new Error('That link is not a folder.');
+        if (folder.id === (await getFile('root').catch(function () { return {}; })).id) throw new Error('Choose one folder, not the whole of My Drive.');
+        var root = await getRoot();
+        if (folder.id === root.id || (await locate(folder, root.id)).inside) throw new Error('DocWallet folders are already shown.');
+        var index = await readIndex(root);
+        index.sources = (index.sources || []).filter(function (s) { return s !== folder.id; }).concat(folder.id);
+        await writeIndex(root, index);
+        return folder.name;
+      });
+    }
+    /* Stops showing a folder. Nothing in Drive changes and saved details are kept. */
+    function removeFolder(id) {
+      return lock(async function () {
+        var root = await getRoot();
+        var index = await readIndex(root);
+        index.sources = (index.sources || []).filter(function (s) { return s !== id; });
+        await writeIndex(root, index);
+        return true;
+      });
+    }
+
     return {
+      addFolder: addFolder, removeFolder: removeFolder,
       listDocs: listDocs, saveDoc: saveDoc, uploadDoc: uploadDoc, ocrDoc: ocrDoc,
       setAside: setAside, makePack: makePack, remindersOn: remindersOn, setReminders: setReminders
     };
