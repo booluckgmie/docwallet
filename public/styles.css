@@ -175,3 +175,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.34,1.4,.64,1)}
 .grid+.year{margin-top:12px}
 #gate p{margin:0}
 #gateerr:empty{display:none}
+.steps{margin:0;padding-left:20px}.steps li{margin:6px 0}
+#connect{white-space:nowrap}
+[hidden]{display:none!important}
+@media(max-width:760px){#connect{justify-self:end;font-size:13px;padding:6px 10px}}

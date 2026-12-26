@@ -3,7 +3,18 @@
   'use strict';
   var SCOPE = 'https://www.googleapis.com/auth/drive';
   var KEY = 'docwallet-token';
-  var clientId = (window.DOCWALLET_CONFIG || {}).clientId;
+  var CLIENT_KEY = 'docwallet-client-id';
+  var config = window.DOCWALLET_CONFIG = window.DOCWALLET_CONFIG || {};
+  /* A client ID set on the server wins; otherwise use the one pasted into the app on this device. */
+  var local = null;
+  try { local = localStorage.getItem(CLIENT_KEY); } catch (e) { /* storage blocked */ }
+  if (!config.clientId && local) { config.clientId = local; config.localClient = true; }
+  var clientId = config.clientId;
+  function setClientId(id) {
+    if (id) localStorage.setItem(CLIENT_KEY, id); else localStorage.removeItem(CLIENT_KEY);
+    store(null);
+    location.reload();
+  }
   var token = null, waiting = null, client = null;
   try { token = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { /* storage blocked */ }
 
@@ -40,6 +51,9 @@
         /* Let a fresh tab choose which Google account to use. */
         client.requestAccessToken(token ? {} : { prompt: 'select_account' });
       };
+      var forget = document.getElementById('forget');
+      forget.hidden = !config.localClient;
+      forget.onclick = function () { setClientId(''); };
       gate.oncancel = function (e) { e.preventDefault(); };
       if (!gate.open) gate.showModal();
     });
@@ -47,6 +61,7 @@
   }
 
   window.DocWalletAuth = {
+    setClientId: setClientId,
     getToken: function () { return valid() ? Promise.resolve(token.value) : ask(); },
     dropToken: function () { store(null); },
     signOut: function () {

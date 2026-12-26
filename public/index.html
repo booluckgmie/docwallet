@@ -11,6 +11,7 @@
 <header>
   <div class="brand"><h1>DocWallet</h1><span id="hello"></span></div>
   <span class="mode" id="mode"></span>
+  <button class="primary" id="connect" hidden>Connect Google Drive</button>
   <input id="q" type="search" placeholder="Search name, issuer, tag or year" aria-label="Search documents">
   <button id="reload">Refresh</button>
   <button id="scan">Scan</button>
@@ -32,7 +33,8 @@
   <div class="dh"><h2 id="gatetitle">Sign in</h2></div>
   <div class="db"><p>DocWallet reads and writes the files in your own Google Drive.</p>
   <p id="gateerr" class="missing"></p>
-  <button type="button" class="primary" id="signin">Sign in with Google</button></div>
+  <button type="button" class="primary" id="signin">Sign in with Google</button>
+  <button type="button" id="forget" hidden>Change client ID</button></div>
 </dialog>
 <script src="/api/config"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
