@@ -198,25 +198,6 @@ function packItems(p){
   });
 }
 
-/* Connect Google Drive: paste the OAuth client ID once per device */
-function setup(){
-  var step = function(html){ return '<li>' + html + '</li>'; };
-  var link = function(url, label){ return '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>'; };
-  open('<div class="dh"><h2>Connect Google Drive</h2></div><form class="db" id="setupform"><p>Google needs a client ID for this site. Create it once, then paste it here.</p><ol class="steps">' +
-    step('Create a project in ' + link('https://console.cloud.google.com/projectcreate', 'Google Cloud') + '.') +
-    step('Enable the ' + link('https://console.cloud.google.com/apis/library/drive.googleapis.com', 'Google Drive API') + '.') +
-    step('Set up the ' + link('https://console.cloud.google.com/auth/overview', 'consent screen') + ': audience External, then add your Gmail under Audience, Test users.') +
-    step('Open ' + link('https://console.cloud.google.com/auth/clients', 'Clients') + ', create a client of type Web application, and add this under Authorised JavaScript origins:<div class="name">' + esc(location.origin) + '</div>') +
-    '</ol><label>Client ID<input id="clientid" required autocomplete="off" spellcheck="false"></label>' +
-    '<div class="row"><button class="primary">Save and sign in</button><button type="button" data-act="close">Cancel</button></div></form>', '#141a2b');
-  $('setupform').onsubmit = function(ev){
-    ev.preventDefault();
-    var id = $('clientid').value.trim();
-    if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return toast('A client ID ends in .apps.googleusercontent.com');
-    DocWalletAuth.setClientId(id);
-  };
-}
-
 /* Extra screens */
 var VIEWS = {
   start: function(){
@@ -281,8 +262,7 @@ var VIEWS = {
       state.folders.map(function(f){ return '<div class="line"><span>' + esc(f.name) + '</span><button data-unfolder="' + esc(f.id) + '">Remove</button></div>'; }).join('') +
       '<label>Folder link from Drive<input id="folderlink" type="url"></label><p></p><button data-act="addfolder">Add folder</button>');
     out += panel('Take your list with you', '<p>Download your catalogue as a spreadsheet file (CSV). The documents themselves are already ordinary files in your Drive.</p><button data-act="csv">Download CSV</button>');
-    if (!LIVE) out += panel('Google Drive', '<p>You are looking at sample data.</p><button class="primary" data-act="setup">Connect Google Drive</button>');
-    if (LIVE) out += panel('Google account', '<p>Signed in as ' + esc(state.account) + '. Sign out to use another account, or on a shared computer.</p><button data-act="signout">Sign out</button>' + (CONFIG.localClient ? ' <button data-act="forget">Remove client ID</button>' : ''));
+    if (LIVE) out += panel('Google account', '<p>Signed in as ' + esc(state.account) + '. Sign out to use another account, or on a shared computer.</p><button data-act="signout">Sign out</button>');
     return out;
   }
 };
@@ -670,8 +650,6 @@ document.addEventListener('click', function(ev){
   if (act === 'menu') menu();
   if (act === 'reload'){ $('dlg').close(); load(); }
   if (act === 'signout') DocWalletAuth.signOut();
-  if (act === 'setup') setup();
-  if (act === 'forget') DocWalletAuth.setClientId('');
   if (act === 'clear'){ state.picked = {}; render(); }
   if (act === 'undo' && state.undo) move(state.undo, true);
   if (act === 'pdf'){ var pdf = makePdf(pages); if (pdf.size > 20971520) return toast('Over 20 MB. Remove some pages.'); form(null, pdf); }
@@ -715,9 +693,6 @@ document.addEventListener('click', function(ev){
   goHome();
 }, true);
 
-$('connect').hidden = LIVE;
-$('mode').hidden = !LIVE;
-$('connect').onclick = setup;
 $('add').onclick = function(){ form(); };
 $('reload').onclick = load;
 $('scan').onclick = scanner;
